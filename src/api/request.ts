@@ -14,7 +14,7 @@ declare module 'axios' {
   }
 }
 
-export const baseURL = 'https://4a99e0f5.r38.cpolar.top';
+export const baseURL = '/api';
 
 const request = axios.create({
   baseURL,

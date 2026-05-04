@@ -17,13 +17,13 @@ export default defineConfig(({mode}) => {
     },
     server: {
       hmr: process.env.DISABLE_HMR !== 'true',
-      // proxy: {
-      //   '/api': {
-      //     target: env.VITE_API_URL || 'http://2c9c3d93.r38.cpolar.top',
-      //     changeOrigin: true,
-      //     rewrite: (path) => path.replace(/^\/api/, ''),
-      //   },
-      // },
+      proxy: {
+        '/api': {
+          target: env.VITE_API_URL || 'http://59.110.243.60:8080',
+          changeOrigin: true,
+          rewrite: (path) => path.replace(/^\/api/, ''),
+        },
+      },
     },
   };
 });
