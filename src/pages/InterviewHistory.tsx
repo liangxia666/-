@@ -9,6 +9,7 @@ import { toast } from 'sonner';
 
 export default function InterviewHistory() {
   const [history, setHistory] = useState<any[]>([]);
+  const [reportScores, setReportScores] = useState<Record<number, number>>({});
   const [deleteId, setDeleteId] = useState<number | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const navigate = useNavigate();
@@ -16,7 +17,12 @@ export default function InterviewHistory() {
   const fetchHistory = async () => {
     try {
       const res = await request.get('/interview/session/list');
-      setHistory(res || []);
+      const items = res || [];
+      setHistory(items);
+
+      // Note: We used to fetch actual report scores for all completed sessions here,
+      // but it caused an N+1 query problem, spamming the backend. 
+      // We will rely on the list API providing the score, or omit it until viewed.
     } catch (error) {
       console.error('Failed to fetch history', error);
     }
@@ -107,8 +113,8 @@ export default function InterviewHistory() {
                           </div>
                           <div className="flex items-center gap-4 text-sm text-gray-500">
                             <span>{new Date(item.createTime).toLocaleString()}</span>
-                            {item.status === 2 && (item.score != null || item.totalScore != null || item.evaluateScore != null) && (
-                              <span className="font-medium text-primary">得分: {item.score ?? item.totalScore ?? item.evaluateScore}</span>
+                            {(item.status === 2 || item.status === 'completed' || item.status === 3) && (reportScores[item.id] != null || item.totalScore != null || item.evaluateScore != null || item.score != null) && (
+                              <span className="font-medium text-primary">得分: {reportScores[item.id] ?? item.totalScore ?? item.evaluateScore ?? item.score}</span>
                             )}
                           </div>
                         </div>
@@ -120,7 +126,7 @@ export default function InterviewHistory() {
                             </Button>
                           )}
                           {item.status === 2 && (
-                            <Button variant="outline" onClick={() => navigate(`/interview/report/${item.id}`)}>
+                            <Button variant="outline" onClick={() => navigate(`/interview/report/${item.id}`, { state: { sessionInfo: item } })}>
                               <FileText className="mr-2 h-4 w-4" /> 查看报告
                             </Button>
                           )}

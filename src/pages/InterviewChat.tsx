@@ -1,6 +1,7 @@
 import { useEffect, useState, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { baseURL } from '../api/request';
+import { AudioWebSocketRecorder } from "../utils/audioRecorder";
 import request from '../api/request';
 import { createSSE } from '../utils/sse';
 import { useAuthStore } from '../store/auth';
@@ -8,7 +9,7 @@ import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Avatar, AvatarFallback, AvatarImage } from '../components/ui/avatar';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '../components/ui/dialog';
-import { Send, Mic, Square, Loader2, Activity } from 'lucide-react';
+import { Send, Mic, Square, Loader2, Activity, X } from 'lucide-react';
 import { toast } from 'sonner';
 import Markdown from 'react-markdown';
 
@@ -30,11 +31,26 @@ export default function InterviewChat() {
   const [sessionInfo, setSessionInfo] = useState<any>(null);
   const [isFinishDialogOpen, setIsFinishDialogOpen] = useState(false);
   const [isFinishing, setIsFinishing] = useState(false);
+  const [interviewEnded, setInterviewEnded] = useState(false);
   
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
-  const audioChunksRef = useRef<Blob[]>([]);
+  const audioRecorderRef = useRef<AudioWebSocketRecorder | null>(null);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
+  const [waveHeights, setWaveHeights] = useState([10, 20, 15, 30, 25, 18, 12, 8]);
+  const waveIntervalRef = useRef<NodeJS.Timeout | null>(null);
+
+  useEffect(() => {
+    if (isRecording) {
+      waveIntervalRef.current = setInterval(() => {
+        setWaveHeights(prev => prev.map(() => Math.floor(Math.random() * 25) + 8));
+      }, 150);
+    } else {
+      if (waveIntervalRef.current) clearInterval(waveIntervalRef.current);
+    }
+    return () => {
+      if (waveIntervalRef.current) clearInterval(waveIntervalRef.current);
+    };
+  }, [isRecording]);
 
   useEffect(() => {
     const init = async () => {
@@ -72,6 +88,10 @@ export default function InterviewChat() {
 
   const handleSend = async () => {
     if (!input.trim() || isSending) return;
+
+    if (isRecording) {
+      stopRecording();
+    }
 
     const userMsg: Message = { id: Date.now().toString(), role: 'user', content: input };
     const aiMsgId = (Date.now() + 1).toString();
@@ -127,9 +147,17 @@ export default function InterviewChat() {
                 break;
               }
               if (data) {
-                setMessages((prev) => prev.map((msg) => 
-                  msg.id === aiMsgId ? { ...msg, content: msg.content + data } : msg
-                ));
+                setMessages((prev) => prev.map((msg) => {
+                  if (msg.id === aiMsgId) {
+                    let newContent = msg.content + data;
+                    if (newContent.includes('[INTERVIEW_END]')) {
+                      newContent = newContent.replace('[INTERVIEW_END]', '');
+                      setInterviewEnded(true);
+                    }
+                    return { ...msg, content: newContent };
+                  }
+                  return msg;
+                }));
               }
             }
           }
@@ -145,50 +173,49 @@ export default function InterviewChat() {
 
   const startRecording = async () => {
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const mediaRecorder = new MediaRecorder(stream);
-      mediaRecorderRef.current = mediaRecorder;
-      audioChunksRef.current = [];
+      const token = localStorage.getItem('token') || '';
+      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const wsUrl = `${protocol}//${window.location.host}${baseURL}/ws/audio`;
 
-      mediaRecorder.ondataavailable = (e) => {
-        if (e.data.size > 0) audioChunksRef.current.push(e.data);
-      };
-
-      mediaRecorder.onstop = async () => {
-        const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
-        const formData = new FormData();
-        formData.append('audio', audioBlob, 'record.webm');
-
-        try {
-          toast.info('正在识别语音...');
-          const res = await request.post('/audio/recognise', formData, {
-            headers: { 'Content-Type': 'multipart/form-data' }
-          });
-          if (res) {
-            setInput((prev) => prev + (prev ? ' ' : '') + res);
-          }
-        } catch (error) {
-          console.error('Audio recognition failed', error);
-          toast.error('语音识别失败');
+      const recorder = new AudioWebSocketRecorder({
+        wsUrl,
+        token,
+        onTextReceived: (text) => {
+          setInput((prev) => prev + text);
+        },
+        onError: (err) => {
+          console.error('Audio recognition failed', err);
+          toast.error('语音识别异常');
+          stopRecording();
+        },
+        onClose: () => {
+          stopRecording();
         }
-      };
+      });
 
-      mediaRecorder.start();
+      await recorder.start();
+      audioRecorderRef.current = recorder;
+
       setIsRecording(true);
       setRecordingTime(0);
       timerRef.current = setInterval(() => setRecordingTime((prev) => prev + 1), 1000);
     } catch (error) {
-      console.error('Microphone access denied', error);
-      toast.error('无法访问麦克风');
+      console.error('Recording start failed', error);
+      toast.error('录音启动失败');
+      setIsRecording(false);
     }
   };
 
   const stopRecording = () => {
-    if (mediaRecorderRef.current && isRecording) {
-      mediaRecorderRef.current.stop();
-      mediaRecorderRef.current.stream.getTracks().forEach(track => track.stop());
-      setIsRecording(false);
-      if (timerRef.current) clearInterval(timerRef.current);
+    if (audioRecorderRef.current) {
+      const recorder = audioRecorderRef.current;
+      audioRecorderRef.current = null;
+      recorder.stop();
+    }
+    setIsRecording(false);
+    if (timerRef.current) {
+      clearInterval(timerRef.current);
+      timerRef.current = null;
     }
   };
 
@@ -199,7 +226,7 @@ export default function InterviewChat() {
       await request.post(`/interview/session/finish/${id}`);
       const reportData = await request.post(`/interview/report/${id}`);
       toast.success('面试已结束');
-      navigate(`/interview/report/${id}`, { state: { reportData } });
+      navigate(`/interview/report/${id}`, { state: { reportData, sessionInfo } });
     } catch (error) {
       console.error('Finish failed', error);
       toast.error('结束面试失败');
@@ -271,43 +298,65 @@ export default function InterviewChat() {
 
       {/* Input Area */}
       <div className="p-6 bg-white border-t border-slate-200">
-        <div className="max-w-4xl mx-auto flex items-end gap-3">
-          <Button
-            variant={isRecording ? 'destructive' : 'outline'}
-            size="icon"
-            className={`shrink-0 h-12 w-12 rounded-xl transition-all duration-300 ${isRecording ? 'animate-pulse scale-110 shadow-lg shadow-red-200' : 'border-slate-200'}`}
-            onClick={isRecording ? stopRecording : startRecording}
-            disabled={isSending}
-          >
-            {isRecording ? <Square className="h-5 w-5 fill-current" /> : <Mic className="h-5 w-5" />}
-          </Button>
-          
-          <div className="flex-1 relative group">
-            {isRecording ? (
-              <div className="h-12 flex items-center justify-center bg-red-50 text-red-600 rounded-xl border border-red-100 font-mono font-bold">
-                <span className="flex h-2 w-2 rounded-full bg-red-600 mr-3 animate-ping" />
-                RECORDING... {Math.floor(recordingTime / 60)}:{(recordingTime % 60).toString().padStart(2, '0')}
-              </div>
-            ) : (
-              <Input
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && handleSend()}
-                placeholder="输入你的回答，或使用语音输入..."
+        <div className="max-w-4xl mx-auto">
+          {interviewEnded ? (
+            <Button
+              className="w-full h-12 text-base font-medium rounded-xl shadow-sm hover:shadow"
+              size="lg"
+              onClick={handleFinish}
+              disabled={isFinishing}
+            >
+              {isFinishing ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : null}
+              {isFinishing ? '正在为您生成面试报告...' : '生成报告'}
+            </Button>
+          ) : (
+            <div className="flex items-center gap-3">
+              <Button
+                variant={isRecording ? 'destructive' : 'outline'}
+                size="icon"
+                className={`shrink-0 h-12 w-12 rounded-xl transition-all duration-300 ${isRecording ? 'animate-pulse scale-110 shadow-lg shadow-red-200' : 'border-slate-200 hover:bg-slate-50 hover:text-primary'}`}
+                onClick={isRecording ? stopRecording : startRecording}
                 disabled={isSending}
-                className="h-12 px-6 rounded-xl border-slate-200 focus:ring-primary/20 focus:border-primary transition-all bg-slate-50/50 focus:bg-white"
-              />
-            )}
-          </div>
-
-          <Button
-            onClick={handleSend}
-            disabled={!input.trim() || isSending || isRecording}
-            className="flex-shrink-0 h-10 w-10 rounded-full"
-            size="icon"
-          >
-            {isSending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-          </Button>
+              >
+                {isRecording ? <Square className="h-5 w-5 fill-current" /> : <Mic className="h-5 w-5" />}
+              </Button>
+              
+              <div className="flex-1 relative group">
+                <Input
+                  value={input}
+                  onChange={(e) => setInput(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && handleSend()}
+                  placeholder={isRecording ? "正在倾听... (说完可点击右侧发送，或红块停止)" : "输入你的回答，或使用语音输入..."}
+                  disabled={isSending}
+                  className={`h-12 px-6 rounded-xl border-slate-200 focus:ring-primary/20 focus:border-primary transition-all bg-slate-50/50 ${isRecording ? 'pr-20 focus:bg-slate-50/50 text-slate-800' : input ? 'pr-12 focus:bg-white' : 'focus:bg-white'}`}
+                />
+                {isRecording && (
+                  <div className="absolute right-4 top-0 h-full flex items-center gap-1">
+                    {waveHeights.slice(0, 5).map((h, i) => (
+                      <div key={i} className="w-1 bg-red-400 rounded-full transition-all duration-150 ease-out" style={{ height: `${Math.max(4, h/2)}px` }} />
+                    ))}
+                  </div>
+                )}
+                {!isRecording && input && (
+                  <button
+                    onClick={() => setInput('')}
+                    className="absolute right-4 top-0 h-full flex items-center text-slate-400 hover:text-slate-600 transition-colors"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                )}
+              </div>
+              
+              <Button
+                onClick={handleSend}
+                disabled={!input.trim() || isSending}
+                className="flex-shrink-0 h-10 w-10 rounded-full"
+                size="icon"
+              >
+                {isSending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+              </Button>
+            </div>
+          )}
         </div>
       </div>
 

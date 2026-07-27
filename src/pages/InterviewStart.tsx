@@ -22,7 +22,7 @@ export default function InterviewStart() {
     const fetchResumes = async () => {
       try {
         const res = await request.get('/resume/list');
-        const validResumes = (res || []).filter((r: any) => r.status === 3);
+        const validResumes = (res || []).filter((r: any) => r.status >= 2);
         setResumes(validResumes);
         if (!selectedResumeId && validResumes.length > 0) {
           setSelectedResumeId(validResumes[0].id.toString());

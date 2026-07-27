@@ -18,7 +18,7 @@ export const baseURL = '/api';
 
 const request = axios.create({
   baseURL,
-  timeout: 10000,
+  timeout: 60000,
   headers: {
     'ngrok-skip-browser-warning': 'true'
   }
@@ -29,12 +29,25 @@ request.interceptors.request.use(
     // 处理 ngrok 警告：同时在请求头中加入 ngrok-skip-browser-warning: true
     config.headers['ngrok-skip-browser-warning'] = 'true';
 
-    // 每次发送请求前，从 localStorage 中读取名为 token 的值
-    const token = localStorage.getItem('token');
-    
-    // 如果 token 存在，将其放入请求头的 Authorization 字段中
-    if (token) {
-      config.headers['Authorization'] = token;
+    // 免登录白名单，这些接口不需要（也不应该带可能失效的）token
+    const noAuthWhiteList = [
+      '/user/register',
+      '/user/sms/login',
+      '/user/password/login',
+      '/user/code/send'
+    ];
+
+    const isWhiteList = noAuthWhiteList.some(path => config.url?.includes(path));
+
+    // 非白名单接口才带上 token
+    if (!isWhiteList) {
+      // 每次发送请求前，从 localStorage 中读取名为 token 的值
+      const token = localStorage.getItem('token');
+      
+      // 如果 token 存在，将其放入请求头的 Authorization 字段中
+      if (token) {
+        config.headers['Authorization'] = token;
+      }
     }
     
     return config;

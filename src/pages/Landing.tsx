@@ -3,8 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../store/auth';
 import { Button } from '../components/ui/button';
 import { motion } from 'motion/react';
+import logoImg from '../assets/images/ai_mic_logo_1784945685862.jpg';
 import { 
-  Activity, 
   ArrowRight, 
   Terminal, 
   Cpu, 
@@ -50,8 +50,8 @@ export default function Landing() {
       {/* Top Navigation */}
       <nav className="relative z-20 flex items-center justify-between px-6 py-6 md:px-12">
         <div className="flex items-center gap-2 group cursor-pointer" onClick={() => navigate('/')}>
-          <div className="w-10 h-10 bg-cyan-500 rounded-xl flex items-center justify-center shadow-[0_0_20px_rgba(6,182,212,0.5)] group-hover:scale-110 transition-transform duration-300">
-            <Activity className="h-6 w-6 text-slate-950" />
+          <div className="w-10 h-10 rounded-xl flex items-center justify-center shadow-[0_0_20px_rgba(6,182,212,0.5)] group-hover:scale-110 transition-transform duration-300 overflow-hidden">
+            <img src={logoImg} alt="智面Rush Logo" className="w-full h-full object-cover" />
           </div>
           <div className="text-2xl font-bold font-heading tracking-tighter text-white">
             智面<span className="text-cyan-400">Rush</span>

@@ -8,8 +8,9 @@ import { Label } from '../components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
 import { toast } from 'sonner';
-import { MessageSquare, Network, ChevronDown, Activity } from 'lucide-react';
+import { MessageSquare, Network, ChevronDown } from 'lucide-react';
 import { motion } from 'motion/react';
+import logoImg from '../assets/images/ai_mic_logo_1784945685862.jpg';
 
 // Slider Captcha Component
 function SliderCaptcha({ onVerify, isVerified }: { onVerify: () => void, isVerified: boolean }) {
@@ -178,8 +179,9 @@ export default function Login() {
       } else {
         toast.error('登录失败，未获取到Token');
       }
-    } catch (error) {
+    } catch (error: any) {
       console.error('SMS Login failed', error);
+      toast.error(error?.response?.data?.message || error?.message || '登录失败，请检查验证码');
     }
   };
 
@@ -196,8 +198,9 @@ export default function Login() {
       } else {
         toast.error('登录失败，未获取到Token');
       }
-    } catch (error) {
+    } catch (error: any) {
       console.error('Password Login failed', error);
+      toast.error(error?.response?.data?.message || error?.message || '登录失败，请检查手机号或密码');
     }
   };
 
@@ -210,15 +213,30 @@ export default function Login() {
     }
     if (!validatePassword()) return;
     try {
-      await request.post('/user/register', { phone, password, code });
-      toast.success('注册成功，请登录');
-      setIsLoginMode(true);
-      setActiveTab('password');
-      setCode('');
-      setPassword('');
-      setIsVerified(false);
-    } catch (error) {
+      const res = await request.post('/user/register', { phone, password, code });
+      let tokenValue = typeof res === 'string' ? res : null;
+      
+      if (!tokenValue) {
+        // Automatically attempt to login if register doesn't return the token directly
+        const loginRes = await request.post('/user/password/login', { phone, password });
+        tokenValue = typeof loginRes === 'string' ? loginRes : null;
+      }
+      
+      if (tokenValue) {
+        setToken(tokenValue);
+        toast.success('注册并登录成功');
+        navigate('/home');
+      } else {
+        toast.success('注册成功，请登录');
+        setIsLoginMode(true);
+        setActiveTab('password');
+        setCode('');
+        setPassword('');
+        setIsVerified(false);
+      }
+    } catch (error: any) {
       console.error('Register failed', error);
+      toast.error(error?.response?.data?.message || error?.message || '注册失败，请稍后重试');
     }
   };
 
@@ -232,9 +250,9 @@ export default function Login() {
         <Card className="shadow-xl border-0 rounded-2xl overflow-hidden">
           <CardHeader className="pb-6 pt-8 space-y-6">
             <div className="flex flex-col items-center justify-center space-y-3">
-              <div className="flex items-center justify-center gap-3">
-                <div className="w-10 h-10 bg-[#00bced] rounded-full flex items-center justify-center shadow-md">
-                  <Activity className="w-6 h-6 text-[#0f172a]" strokeWidth={2.5} />
+              <div className="flex items-center justify-center gap-3 cursor-pointer group" onClick={() => navigate('/')}>
+                <div className="w-10 h-10 rounded-full flex items-center justify-center shadow-md overflow-hidden group-hover:scale-110 transition-transform duration-300">
+                  <img src={logoImg} alt="智面Rush Logo" className="w-full h-full object-cover" />
                 </div>
                 <h2 className="text-3xl font-extrabold text-gray-900 tracking-tight">智面Rush</h2>
               </div>
@@ -355,7 +373,6 @@ export default function Login() {
                     <div className="space-y-2">
                       <div className="flex items-center justify-between">
                         <Label htmlFor="pwd-password" className="text-gray-600">密码</Label>
-                        <a href="#" className="text-sm text-blue-600 hover:text-blue-500 transition-colors">忘记密码？</a>
                       </div>
                       <Input
                         id="pwd-password"

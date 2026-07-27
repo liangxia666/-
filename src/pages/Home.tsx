@@ -14,6 +14,7 @@ export default function Home() {
   const navigate = useNavigate();
   const [stats, setStats] = useState<any>(null);
   const [recentInterviews, setRecentInterviews] = useState<any[]>([]);
+  const [reportScores, setReportScores] = useState<Record<number, number>>({});
   const [resumeCount, setResumeCount] = useState(0);
 
   useEffect(() => {
@@ -25,8 +26,29 @@ export default function Home() {
           request.get('/resume/list'),
         ]);
         setStats(statsRes);
-        setRecentInterviews(listRes?.slice(0, 5) || []);
+        const recent = listRes?.slice(0, 5) || [];
+        setRecentInterviews(recent);
         setResumeCount(resumeRes?.length || 0);
+
+        // Fetch report score for completed recent interviews
+        const completedRecent = recent.filter(
+          (interview: any) => interview.status === 2 || interview.status === 'completed' || interview.status === 3
+        );
+        // Only fetch report for the very latest completed interview to avoid N+1 queries
+        if (completedRecent.length > 0) {
+          const latestInterview = completedRecent[0];
+          try {
+            const reportRes = await request.post(`/interview/report/${latestInterview.id}`);
+            if (reportRes) {
+              const score = reportRes.totalScore ?? reportRes.score ?? reportRes.evaluateScore;
+              if (score != null) {
+                setReportScores(prev => ({ ...prev, [latestInterview.id]: score }));
+              }
+            }
+          } catch (err) {
+            console.error(`Failed to fetch report for ${latestInterview.id}`, err);
+          }
+        }
       } catch (error) {
         console.error('Failed to fetch dashboard data', error);
       }
@@ -35,6 +57,13 @@ export default function Home() {
   }, []);
 
   const scoreTrends = stats?.scoreTrends || [];
+  
+  const latestCompletedInterview = recentInterviews.find(
+    (i: any) => i.status === 2 || i.status === 'completed' || i.status === 3
+  );
+  const recentScore = latestCompletedInterview 
+    ? (reportScores[latestCompletedInterview.id] ?? latestCompletedInterview.totalScore ?? latestCompletedInterview.evaluateScore ?? latestCompletedInterview.score ?? 0)
+    : (scoreTrends.length > 0 ? scoreTrends[scoreTrends.length - 1].score : 0);
 
   const readinessScore = useMemo(() => {
     if (!stats) return 0;
@@ -165,7 +194,7 @@ export default function Home() {
           { label: '累计面试', value: stats?.totalCount || 0, icon: PlayCircle, color: 'text-blue-500', bg: 'bg-blue-500/10' },
           { label: '平均得分', value: stats?.avgScore?.toFixed(1) || 0, icon: Award, color: 'text-amber-500', bg: 'bg-amber-500/10' },
           { label: '我的简历', value: resumeCount, icon: FileText, color: 'text-emerald-500', bg: 'bg-emerald-500/10' },
-          { label: '最近得分', value: scoreTrends.length > 0 ? scoreTrends[scoreTrends.length - 1].score : 0, icon: TrendingUp, color: 'text-indigo-500', bg: 'bg-indigo-500/10' },
+          { label: '最近得分', value: recentScore, icon: TrendingUp, color: 'text-indigo-500', bg: 'bg-indigo-500/10' },
         ].map((stat, index) => (
           <motion.div
             key={stat.label}
@@ -235,7 +264,7 @@ export default function Home() {
                     animate={{ opacity: 1, x: 0 }}
                     transition={{ delay: 0.8 + idx * 0.1 }}
                     className="flex items-center justify-between p-4 rounded-2xl bg-accent/30 hover:bg-accent/50 transition-colors group cursor-pointer"
-                    onClick={() => navigate(interview.status === 1 ? `/interview/chat/${interview.id}` : `/interview/report/${interview.id}`)}
+                    onClick={() => navigate(interview.status === 1 ? `/interview/chat/${interview.id}` : `/interview/report/${interview.id}`, { state: { sessionInfo: interview } })}
                   >
                     <div className="flex-1 min-w-0 mr-4">
                       <p className="font-semibold text-sm truncate">{interview.title}</p>
@@ -252,7 +281,7 @@ export default function Home() {
                       ) : (
                         <div className="text-right">
                           <span className="font-bold text-primary text-lg">
-                            {interview.score ?? interview.totalScore ?? interview.evaluateScore}
+                            {reportScores[interview.id] ?? interview.totalScore ?? interview.evaluateScore ?? interview.score}
                           </span>
                           <span className="text-[10px] text-muted-foreground ml-0.5">pts</span>
                         </div>

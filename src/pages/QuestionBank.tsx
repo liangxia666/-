@@ -56,9 +56,8 @@ export default function QuestionBank() {
 
     setIsImporting(true);
     try {
-      // Using /question/report as requested by the user
-      await request.post('/question/report', formData, {
-        headers: { 'Content-Type': 'multipart/form-data' },
+      await request.post('/question/import', formData, {
+        timeout: 120000,
       });
       toast.success('导入成功，正在后台生成向量索引，请等待约1分钟');
       setSelectedFile(null);

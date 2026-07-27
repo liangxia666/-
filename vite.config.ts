@@ -19,9 +19,11 @@ export default defineConfig(({mode}) => {
       hmr: process.env.DISABLE_HMR !== 'true',
       proxy: {
         '/api': {
-          target: env.VITE_API_URL || 'http://59.110.243.60:8080',
+          target: 'http://53b088d4.r38.cpolar.top',
           changeOrigin: true,
           rewrite: (path) => path.replace(/^\/api/, ''),
+          timeout: 120000,
+          proxyTimeout: 120000,
         },
       },
     },

@@ -12,7 +12,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from './ui/dropdown-menu';
-import { Activity, ChevronDown, LogOut, Settings, User } from 'lucide-react';
+import { ChevronDown, LogOut, Settings, User } from 'lucide-react';
+import logoImg from '../assets/images/ai_mic_logo_1784945685862.jpg';
 import { cn } from '../lib/utils';
 import request from '../api/request';
 import { toast } from 'sonner';
@@ -46,6 +47,7 @@ export default function Layout() {
     { name: '首页', path: '/home' },
     { name: '我的简历', path: '/resume' },
     { name: '开始面试', path: '/interview/start' },
+    { name: '收藏夹', path: '/bookmarks' },
     { name: '历史记录', path: '/interview/history' },
   ];
 
@@ -70,8 +72,8 @@ export default function Layout() {
           <div className="flex justify-between h-16">
             <div className="flex items-center">
               <div className="flex-shrink-0 flex items-center gap-2 cursor-pointer group" onClick={() => navigate('/home')}>
-                <div className="w-9 h-9 bg-primary rounded-lg flex items-center justify-center shadow-lg shadow-primary/20 group-hover:scale-110 transition-transform duration-300">
-                  <Activity className="h-5 w-5 text-primary-foreground" />
+                <div className="w-9 h-9 rounded-lg flex items-center justify-center shadow-lg shadow-primary/20 group-hover:scale-110 transition-transform duration-300 overflow-hidden">
+                  <img src={logoImg} alt="智面Rush Logo" className="w-full h-full object-cover" />
                 </div>
                 <span className="text-xl font-bold tracking-tighter hidden sm:inline-block">
                   智面<span className="text-primary">Rush</span>

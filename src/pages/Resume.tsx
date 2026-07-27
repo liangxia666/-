@@ -32,7 +32,7 @@ export default function Resume() {
   useEffect(() => {
     let intervalId: NodeJS.Timeout;
     // If there are any resumes in 'pending parse' (0) or 'AI analyzing' (2) state, poll the list
-    const needsPolling = resumes.some(r => r.status === 0 || r.status === 2);
+    const needsPolling = resumes.some(r => r.status === 0);
     
     if (needsPolling) {
       intervalId = setInterval(() => {
@@ -121,8 +121,7 @@ export default function Resume() {
     switch (status) {
       case 0: return <span className="px-2 py-1 bg-gray-100 text-gray-600 rounded-full text-xs">待解析</span>;
       case 1: return <span className="px-2 py-1 bg-blue-100 text-blue-600 rounded-full text-xs">解析成功</span>;
-      case 2: return <span className="px-2 py-1 bg-orange-100 text-orange-600 rounded-full text-xs">AI分析中</span>;
-      case 3: return <span className="px-2 py-1 bg-green-100 text-green-600 rounded-full text-xs">分析完成</span>;
+      case 2: return <span className="px-2 py-1 bg-green-100 text-green-600 rounded-full text-xs">分析完成</span>;
       case -1: return <span className="px-2 py-1 bg-red-100 text-red-600 rounded-full text-xs">解析失败</span>;
       default: return null;
     }
@@ -208,17 +207,12 @@ export default function Resume() {
               <div className="flex justify-between items-center">
                 <div className="flex space-x-2">
                   {resume.status === 1 && (
-                    <Button size="sm" variant="outline" onClick={() => navigate(`/resume/analyze/${resume.id}`)}>
+                    <Button size="sm" variant="outline" onClick={() => navigate(`/resume/analyze/${resume.id}`, { state: { status: resume.status } })}>
                       <Play className="mr-1 h-4 w-4" /> 开始AI分析
                     </Button>
                   )}
                   {resume.status === 2 && (
-                    <Button size="sm" variant="outline" onClick={() => navigate(`/resume/analyze/${resume.id}`)}>
-                      <Eye className="mr-1 h-4 w-4" /> 查看分析
-                    </Button>
-                  )}
-                  {resume.status === 3 && (
-                    <Button size="sm" variant="outline" onClick={() => navigate(`/resume/analyze/${resume.id}`)}>
+                    <Button size="sm" variant="outline" onClick={() => navigate(`/resume/analyze/${resume.id}`, { state: { status: resume.status } })}>
                       <Eye className="mr-1 h-4 w-4" /> 查看报告
                     </Button>
                   )}

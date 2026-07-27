@@ -9,6 +9,7 @@ import InterviewStart from './pages/InterviewStart';
 import InterviewChat from './pages/InterviewChat';
 import InterviewReport from './pages/InterviewReport';
 import InterviewHistory from './pages/InterviewHistory';
+import Bookmarks from './pages/Bookmarks';
 import Profile from './pages/Profile';
 import QuestionBank from './pages/QuestionBank';
 import { Toaster } from './components/ui/sonner';
@@ -28,6 +29,7 @@ export default function App() {
           <Route path="/interview/chat/:id" element={<InterviewChat />} />
           <Route path="/interview/report/:id" element={<InterviewReport />} />
           <Route path="/interview/history" element={<InterviewHistory />} />
+          <Route path="/bookmarks" element={<Bookmarks />} />
           <Route path="/profile" element={<Profile />} />
           <Route path="/question-bank" element={<QuestionBank />} />
         </Route>
